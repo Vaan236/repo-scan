@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>repo-scan — public GitHub activity readout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #10121a;
+    --surface: #171a24;
+    --surface-2: #1e2230;
+    --line: #2a2e3d;
+    --line-soft: #21242f;
+    --text: #e9eaf0;
+    --text-dim: #8b90a6;
+    --text-faint: #565c72;
+    --teal: #5eead4;
+    --teal-dim: #1f4f47;
+    --amber: #f5a623;
+    --amber-dim: #4d3714;
+    --violet: #9b8cff;
+    --violet-dim: #302a59;
+    --red: #ff6b6b;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family: var(--sans);
+  }
+  body{
+    padding: 48px 24px 96px;
+  }
+  .wrap{
+    max-width: 880px;
+    margin: 0 auto;
+  }
+  .eyebrow{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--teal);
+    text-transform: uppercase;
+    margin: 0 0 10px;
+  }
+  h1{
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 34px);
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .sub{
+    color: var(--text-dim);
+    font-size: 14.5px;
+    margin: 0 0 32px;
+    max-width: 52ch;
+    line-height: 1.5;
+  }
+
+  .prompt-row{
+    display:flex;
+    align-items:stretch;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .prompt-shell{
+    flex:1;
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 14px;
+  }
+  .prompt-shell span{
+    font-family: var(--mono);
+    color: var(--teal);
+    font-size: 14px;
+    user-select:none;
+  }
+  .prompt-shell input{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 13px 0;
+  }
+  .prompt-shell input::placeholder{ color: var(--text-faint); }
+  button.run{
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    background: var(--teal);
+    color: #06201b;
+    border: none;
+    border-radius: 8px;
+    padding: 0 22px;
+    cursor: pointer;
+    transition: opacity 0.12s ease;
+  }
+  button.run:hover{ opacity: 0.88; }
+  button.run:active{ opacity: 0.72; }
+  button.run:disabled{ opacity: 0.5; cursor: default; }
+
+  .hint{
+    font-size: 12.5px;
+    color: var(--text-faint);
+    margin: 0 0 40px;
+    font-family: var(--mono);
+  }
+  .hint button{
+    background:none; border:none; color: var(--text-dim);
+    font-family: var(--mono); font-size: 12.5px; text-decoration: underline;
+    cursor:pointer; padding:0; margin-left: 4px;
+  }
+  .hint button:hover{ color: var(--teal); }
+
+  #status{
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    min-height: 20px;
+    margin-bottom: 8px;
+  }
+  #status.error{ color: var(--red); }
+
+  #results{ display:none; }
+  #results.show{ display:block; }
+
+  .identity{
+    display:flex;
+    align-items:center;
+    gap: 16px;
+    margin-bottom: 32px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .identity img{
+    width: 56px; height: 56px; border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .identity .name{
+    font-size: 17px; font-weight: 600; margin: 0 0 2px;
+  }
+  .identity .login{
+    font-family: var(--mono); font-size: 13px; color: var(--teal); margin:0 0 4px;
+  }
+  .identity .bio{
+    font-size: 13px; color: var(--text-dim); margin: 0; max-width: 46ch; line-height: 1.5;
+  }
+
+  .stat-row{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line-soft);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    overflow:hidden;
+    margin-bottom: 40px;
+  }
+  .stat{
+    background: var(--surface);
+    padding: 18px 16px;
+  }
+  .stat .num{
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 700;
+    line-height:1;
+    margin-bottom: 6px;
+  }
+  .stat .lbl{
+    font-size: 11.5px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .stat.hero .num{ color: var(--teal); }
+
+  .section-title{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 0 0 16px;
+    display:flex;
+    align-items:center;
+    gap: 8px;
+  }
+  .section-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background: var(--line-soft);
+  }
+
+  .two-col{
+    display:grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 40px;
+    margin-bottom: 40px;
+  }
+  @media (max-width: 680px){
+    .two-col{ grid-template-columns: 1fr; }
+    .stat-row{ grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .lang-row{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .lang-name{
+    width: 88px;
+    flex-shrink:0;
+    font-family: var(--mono);
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow:hidden;
+    text-overflow: ellipsis;
+  }
+  .lang-track{
+    flex:1;
+    height: 8px;
+    background: var(--surface-2);
+    border-radius: 4px;
+    overflow:hidden;
+  }
+  .lang-fill{
+    height:100%;
+    border-radius:4px;
+    background: var(--violet);
+  }
+  .lang-pct{
+    width: 38px;
+    text-align:right;
+    font-family: var(--mono);
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+
+  .repo{
+    display:flex;
+    justify-content: space-between;
+    align-items:flex-start;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .repo:last-child{ border-bottom:none; }
+  .repo a{
+    color: var(--text);
+    text-decoration:none;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .repo a:hover{ color: var(--teal); }
+  .repo .desc{
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin: 4px 0 0;
+    line-height: 1.5;
+    max-width: 44ch;
+  }
+  .repo .stars{
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--amber);
+    white-space: nowrap;
+    flex-shrink:0;
+  }
+
+  .pulse-wrap{
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    padding: 20px 22px 18px;
+  }
+  .pulse-head{
+    display:flex;
+    justify-content: space-between;
+    align-items:baseline;
+    margin-bottom: 14px;
+  }
+  .pulse-head .t{
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .pulse-head .n{
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+  .pulse-grid{
+    display:grid;
+    grid-template-columns: repeat(30, 1fr);
+    gap: 4px;
+  }
+  .pulse-cell{
+    aspect-ratio: 1;
+    border-radius: 2px;
+    background: var(--surface-2);
+    position: relative;
+  }
+  .pulse-cell[data-level="1"]{ background: var(--teal-dim); }
+  .pulse-cell[data-level="2"]{ background: #2a7f6f; }
+  .pulse-cell[data-level="3"]{ background: var(--teal); }
+  .pulse-cell:hover::after{
+    content: attr(data-tip);
+    position:absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0a0b10;
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 7px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 5;
+    pointer-events:none;
+  }
+
+  .footer-note{
+    margin-top: 40px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-faint);
+    line-height: 1.6;
+  }
+
+  .empty{
+    text-align:center;
+    padding: 40px 0;
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">repo-scan</p>
+  <h1>Public GitHub activity, at a glance</h1>
+  <p class="sub">Enter any GitHub username to pull a live readout of their public repos, languages, and recent activity — straight from the GitHub REST API, no auth required.</p>
+
+  <div class="prompt-row">
+    <div class="prompt-shell">
+      <span>scan &gt;</span>
+      <input id="username" type="text" placeholder="e.g. torvalds" autocomplete="off" spellcheck="false" />
+    </div>
+    <button class="run" id="runBtn">Run scan</button>
+  </div>
+  <p class="hint">Try someone specific, or <button id="randomBtn">scan a random well-known dev</button></p>
+
+  <div id="status"></div>
+
+  <div id="results">
+    <div class="identity">
+      <img id="avatar" src="" alt="" />
+      <div>
+        <p class="name" id="name"></p>
+        <p class="login" id="login"></p>
+        <p class="bio" id="bio"></p>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat hero">
+        <div class="num" id="statStars">—</div>
+        <div class="lbl">Total stars</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="statRepos">—</div>
+        <div class="lbl">Public repos</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="statFollowers">—</div>
+        <div class="lbl">Followers</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="statForks">—</div>
+        <div class="lbl">Total forks</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <p class="section-title">Top languages</p>
+        <div id="languages"></div>
+      </div>
+      <div>
+        <p class="section-title">Most-starred repos</p>
+        <div id="repos"></div>
+      </div>
+    </div>
+
+    <p class="section-title">Commit pulse — last 30 days of public events</p>
+    <div class="pulse-wrap">
+      <div class="pulse-head">
+        <span class="t" id="pulseTotal"></span>
+        <span class="n">via /events/public</span>
+      </div>
+      <div class="pulse-grid" id="pulseGrid"></div>
+    </div>
+
+    <p class="footer-note">Data fetched client-side from api.github.com. Unauthenticated requests are rate-limited to 60/hour per IP — if a scan fails, wait a minute and retry.</p>
+  </div>
+</div>
+
+<script>
+const el = (id) => document.getElementById(id);
+const usernameInput = el('username');
+const runBtn = el('runBtn');
+const randomBtn = el('randomBtn');
+const statusEl = el('status');
+const results = el('results');
+
+const SAMPLE_USERS = ['torvalds', 'gaearon', 'sindresorhus', 'yyx990803', 'addyosmani', 'tj'];
+
+function setStatus(msg, isError){
+  statusEl.textContent = msg || '';
+  statusEl.className = isError ? 'error' : '';
+}
+
+async function ghFetch(path){
+  const res = await fetch('https://api.github.com' + path);
+  if(!res.ok){
+    if(res.status === 404) throw new Error('No GitHub user found with that username.');
+    if(res.status === 403) throw new Error('GitHub API rate limit hit for this network. Wait a minute and try again.');
+    throw new Error('GitHub API error (' + res.status + ')');
+  }
+  return res.json();
+}
+
+function fmt(n){
+  if(n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+  if(n >= 1000) return (n/1000).toFixed(1) + 'k';
+  return String(n);
+}
+
+function renderLanguages(repos){
+  const counts = {};
+  repos.forEach(r => {
+    if(!r.language) return;
+    const weight = 1 + (r.stargazers_count || 0);
+    counts[r.language] = (counts[r.language] || 0) + weight;
+  });
+  const entries = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0, 6);
+  const total = entries.reduce((s, [,v]) => s+v, 0) || 1;
+  const wrap = el('languages');
+  wrap.innerHTML = '';
+  if(entries.length === 0){
+    wrap.innerHTML = '<p class="empty">No language data on public repos.</p>';
+    return;
+  }
+  entries.forEach(([lang, val]) => {
+    const pct = Math.round((val/total) * 100);
+    const row = document.createElement('div');
+    row.className = 'lang-row';
+    row.innerHTML =
+      '<span class="lang-name">' + lang + '</span>' +
+      '<span class="lang-track"><span class="lang-fill" style="width:' + pct + '%"></span></span>' +
+      '<span class="lang-pct">' + pct + '%</span>';
+    wrap.appendChild(row);
+  });
+}
+
+function renderRepos(repos){
+  const top = [...repos]
+    .sort((a,b) => (b.stargazers_count||0) - (a.stargazers_count||0))
+    .slice(0, 5);
+  const wrap = el('repos');
+  wrap.innerHTML = '';
+  if(top.length === 0){
+    wrap.innerHTML = '<p class="empty">No public repos to show.</p>';
+    return;
+  }
+  top.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'repo';
+    row.innerHTML =
+      '<div>' +
+        '<a href="' + r.html_url + '" target="_blank" rel="noopener">' + r.name + '</a>' +
+        (r.description ? '<p class="desc">' + r.description.replace(/</g,'&lt;') + '</p>' : '') +
+      '</div>' +
+      '<span class="stars">★ ' + fmt(r.stargazers_count||0) + '</span>';
+    wrap.appendChild(row);
+  });
+}
+
+function renderPulse(events){
+  const days = 30;
+  const now = new Date();
+  const buckets = new Array(days).fill(0);
+  const dayLabels = new Array(days).fill('');
+
+  for(let i=0; i<days; i++){
+    const d = new Date(now);
+    d.setDate(now.getDate() - (days - 1 - i));
+    dayLabels[i] = d.toLocaleDateString(undefined, { month:'short', day:'numeric' });
+  }
+
+  events.forEach(ev => {
+    const evDate = new Date(ev.created_at);
+    const diffDays = Math.floor((now - evDate) / 86400000);
+    const idx = days - 1 - diffDays;
+    if(idx >= 0 && idx < days) buckets[idx] += 1;
+  });
+
+  const max = Math.max(...buckets, 1);
+  const grid = el('pulseGrid');
+  grid.innerHTML = '';
+  buckets.forEach((count, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'pulse-cell';
+    let level = 0;
+    if(count > 0) level = 1;
+    if(count >= Math.ceil(max*0.5)) level = 2;
+    if(count >= max && max > 1) level = 3;
+    cell.setAttribute('data-level', String(level));
+    cell.setAttribute('data-tip', dayLabels[i] + ': ' + count + ' event' + (count===1?'':'s'));
+    grid.appendChild(cell);
+  });
+
+  const totalEvents = buckets.reduce((a,b) => a+b, 0);
+  el('pulseTotal').textContent = totalEvents + ' public event' + (totalEvents===1?'':'s') + ' in this window';
+}
+
+async function runScan(username){
+  username = username.trim();
+  if(!username){
+    setStatus('Enter a GitHub username first.', true);
+    return;
+  }
+  runBtn.disabled = true;
+  results.classList.remove('show');
+  setStatus('scanning ' + username + ' ...');
+
+  try{
+    const [user, repos, events] = await Promise.all([
+      ghFetch('/users/' + encodeURIComponent(username)),
+      ghFetch('/users/' + encodeURIComponent(username) + '/repos?per_page=100&sort=updated'),
+      ghFetch('/users/' + encodeURIComponent(username) + '/events/public?per_page=100')
+    ]);
+
+    el('avatar').src = user.avatar_url;
+    el('avatar').alt = user.login;
+    el('name').textContent = user.name || user.login;
+    el('login').textContent = '@' + user.login;
+    el('bio').textContent = user.bio || '';
+    el('bio').style.display = user.bio ? 'block' : 'none';
+
+    const totalStars = repos.reduce((s,r) => s + (r.stargazers_count||0), 0);
+    const totalForks = repos.reduce((s,r) => s + (r.forks_count||0), 0);
+
+    el('statStars').textContent = fmt(totalStars);
+    el('statRepos').textContent = fmt(user.public_repos||0);
+    el('statFollowers').textContent = fmt(user.followers||0);
+    el('statForks').textContent = fmt(totalForks);
+
+    renderLanguages(repos);
+    renderRepos(repos);
+    renderPulse(events);
+
+    results.classList.add('show');
+    setStatus('scan complete — ' + repos.length + ' public repos read');
+  }catch(err){
+    setStatus(err.message || 'Something went wrong.', true);
+  }finally{
+    runBtn.disabled = false;
+  }
+}
+
+runBtn.addEventListener('click', () => runScan(usernameInput.value));
+usernameInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') runScan(usernameInput.value); });
+randomBtn.addEventListener('click', () => {
+  const pick = SAMPLE_USERS[Math.floor(Math.random()*SAMPLE_USERS.length)];
+  usernameInput.value = pick;
+  runScan(pick);
+});
+</script>
+</body>
+</html>
