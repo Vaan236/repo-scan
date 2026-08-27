@@ -17,6 +17,3 @@ A single-file, client-side dashboard that pulls live public data from the GitHub
    * `/users/:login/repos`
    * `/users/:login/events/public`
 2. Aggregates metrics client-side to dynamically render UI components and activity grids.
-
-## Production Considerations & Future Improvements
-Unauthenticated GitHub API requests are rate-limited to 60 requests/hour per IP. For a production deployment, I would proxy requests through a serverless backend (e.g., Supabase, Vercel Functions, or Node.js) with an authenticated token and implement response caching to prevent hitting rate limits.
