@@ -10,7 +10,6 @@ A single-file, client-side dashboard that pulls live public data from the GitHub
 ## How to Run
 1. Clone this repository or download `index.html`.
 2. Open `index.html` directly in any web browser.
-*(Optional: Run `python3 -m http.server 8000` and visit `http://localhost:8000`)*
 
 ## How It Works
 1. Hits three unauthenticated GitHub REST endpoints per query:
